@@ -414,11 +414,12 @@ pub fn write_corrected_tf_tree(
         store.delete_stream(name)?;
     }
     store.create_stream(name, TFMESSAGE_MODULE)?;
-    let start_ts = tf_samples
-        .iter()
-        .map(|sample| sample.ts)
-        .chain(odom_rows.iter().map(|row| row[0]))
-        .fold(f64::INFINITY, f64::min);
+    // static copies are stamped where the trajectory starts: a /tf_static keeps the stamp of
+    // whenever its recorder started, which can be hours before the recording
+    let start_ts = odom_rows
+        .first()
+        .map(|row| row[0])
+        .unwrap_or_else(|| tf_samples.iter().map(|sample| sample.ts).fold(f64::INFINITY, f64::min));
 
     // the localization edge: the corrected trajectory itself
     for row in odom_rows {
