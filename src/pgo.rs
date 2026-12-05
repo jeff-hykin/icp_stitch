@@ -51,6 +51,8 @@ pub struct Tuning {
     pub icp_trans_var: f64,
     /// Accumulate scans within +/- this of a keyframe time into its submap.
     pub submap_half_s: f64,
+    /// Print every ICP candidate pair's times, gap, fitness, RMSE and verdict.
+    pub log_pairs: bool,
 }
 
 impl Default for Tuning {
@@ -73,6 +75,7 @@ impl Default for Tuning {
             icp_rot_var: 4e-4,
             icp_trans_var: 2.5e-3,
             submap_half_s: 1.0,
+            log_pairs: false,
         }
     }
 }
@@ -771,8 +774,20 @@ pub fn add_icp_closures(
         };
         let initial_guess = se3::between(&corrected_poses[first], &corrected_poses[second]);
         let result = icp_point_to_plane(source, target, &initial_guess, tuning.icp_max_corr_m);
-        if result.fitness >= tuning.icp_fitness_min && result.inlier_rmse <= tuning.icp_rmse_max_m
-        {
+        let passes = result.fitness >= tuning.icp_fitness_min && result.inlier_rmse <= tuning.icp_rmse_max_m;
+        if tuning.log_pairs {
+            let t0 = keyframe_times[0];
+            println!(
+                "  pair {:7.1}s {:7.1}s  {:4.1} m apart  fitness {:.2}  rmse {:.3}  {}",
+                keyframe_times[first] - t0,
+                keyframe_times[second] - t0,
+                mat3::norm(&mat3::sub(&positions[second], &positions[first])),
+                result.fitness,
+                result.inlier_rmse,
+                if passes { "accepted" } else { "rejected" }
+            );
+        }
+        if passes {
             graph
                 .add_between_pose3(first as u64, second as u64, &result.transform, &icp_noise)
                 .map_err(|e| e.to_string())?;

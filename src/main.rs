@@ -164,6 +164,9 @@ struct Args {
     icp_trans_var: f64,
     #[arg(long = "submap-half-s", default_value_t = 1.0, help = "default 1", help_heading = "solve tuning")]
     submap_half_s: f64,
+    /// print every ICP candidate pair's times, gap, fitness, RMSE and verdict
+    #[arg(long = "log-pairs")]
+    log_pairs: bool,
 }
 
 impl Args {
@@ -186,6 +189,7 @@ impl Args {
             icp_rot_var: self.icp_rot_var,
             icp_trans_var: self.icp_trans_var,
             submap_half_s: self.submap_half_s,
+            log_pairs: self.log_pairs,
         }
     }
 }
