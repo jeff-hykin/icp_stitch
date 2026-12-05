@@ -258,6 +258,8 @@ fn run(args: Args) -> Result<(), String> {
         .parent()
         .map(|p| p.to_path_buf())
         .unwrap_or_else(|| PathBuf::from("."));
+    // an .mcap holds every output itself, so it gets no side files (.pc2.lcm, .rrd) beside it
+    let is_mcap = db_path.extension().is_some_and(|ext| ext == "mcap");
     // dropping it before `finish` (an error, a panic) puts an .mcap's last summary back
     let recording_store = Store::open(db_path)?;
     let store = &recording_store;
@@ -580,7 +582,8 @@ fn run(args: Args) -> Result<(), String> {
     }
 
     if args.write_lidar {
-        let lcm_path = args.lcm.then(|| rec_dir.join(format!("{lidar_out}.pc2.lcm")));
+        // an mcap topic starts with '/', which would make the join an absolute path at the filesystem root
+        let lcm_path = (args.lcm && !is_mcap).then(|| rec_dir.join(format!("{}.pc2.lcm", lidar_out.trim_start_matches('/').replace('/', "_"))));
         artifacts::write_corrected_lidar(
             store,
             &lidar_out,
@@ -631,7 +634,7 @@ fn run(args: Args) -> Result<(), String> {
             }
         }
         #[cfg(feature = "rrd")]
-        if args.rrd {
+        if args.rrd && !is_mcap {
             icp_stitch::rrd::build_and_open_rrd(
                 store,
                 db_path,
@@ -644,7 +647,7 @@ fn run(args: Args) -> Result<(), String> {
             )?;
         }
         #[cfg(not(feature = "rrd"))]
-        if args.rrd {
+        if args.rrd && !is_mcap {
             println!("WARNING: this build has no rerun support (feature `rrd`), so no .rrd was written");
         }
     }
