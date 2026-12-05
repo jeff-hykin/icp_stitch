@@ -733,7 +733,8 @@ impl McapStore {
         file.add_channel(Channel {
             id: 0,
             schema_id,
-            topic: format!("/{name}"),
+            // a name taken from an mcap topic already carries its slash
+            topic: if name.starts_with('/') { name.to_string() } else { format!("/{name}") },
             message_encoding: "cdr".into(),
             metadata: vec![(WRITTEN_BY.into(), WRITER.into())],
         })
